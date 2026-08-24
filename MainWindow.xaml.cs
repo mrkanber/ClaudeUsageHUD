@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -11,8 +12,10 @@ namespace ClaudeUsageHUD;
 
 public partial class MainWindow : Window
 {
-    private const double BarTrackWidth = 202;
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(60);
+    private static readonly SolidColorBrush LabelBrush = new(Color.FromRgb(0xAA, 0xAA, 0xAA));
+    private static readonly SolidColorBrush SeparatorBrush = new(Color.FromRgb(0x66, 0x66, 0x66));
+    private static readonly SolidColorBrush ErrorBrush = new(Color.FromRgb(0xFF, 0x7A, 0x7A));
 
     private readonly AppConfig _config;
     private readonly UsageService _usageService = new();
@@ -58,11 +61,11 @@ public partial class MainWindow : Window
         }
         catch (UsageFetchException ex)
         {
-            StatusText.Text = ex.Message;
+            ShowError(ex.Message);
         }
         catch (Exception ex)
         {
-            StatusText.Text = $"Beklenmeyen hata: {ex.Message}";
+            ShowError($"Beklenmeyen hata: {ex.Message}");
         }
         finally
         {
@@ -72,36 +75,63 @@ public partial class MainWindow : Window
 
     private void ApplySnapshot(UsageSnapshot snapshot)
     {
-        StatusText.Text = "";
-
         var account = snapshot.Account;
-        AccountText.Text = account.DisplayName ?? "Claude Code";
-        var orgAndPlan = string.Join(" · ", new[] { account.OrganizationName, account.SubscriptionType }
-            .Where(s => !string.IsNullOrWhiteSpace(s)));
-        PlanText.Text = orgAndPlan;
+        var tooltipParts = new[] { account.DisplayName, account.OrganizationName, account.SubscriptionType }
+            .Where(s => !string.IsNullOrWhiteSpace(s));
+        RootBorder.ToolTip = string.Join(" · ", tooltipParts);
 
-        ApplyWindow(snapshot.Session, SessionPercentText, SessionBarFill, SessionResetText);
-        ApplyWindow(snapshot.Week, WeekPercentText, WeekBarFill, WeekResetText);
+        LineText.Inlines.Clear();
+
+        var shortAccount = ShortAccountLabel(account.EmailAddress);
+        if (shortAccount is not null)
+        {
+            LineText.Inlines.Add(new Run(shortAccount) { Foreground = LabelBrush, FontWeight = FontWeights.Bold });
+            LineText.Inlines.Add(new Run("   |   ") { Foreground = SeparatorBrush });
+        }
+
+        AppendWindow("Oturum", snapshot.Session);
+        LineText.Inlines.Add(new Run("   |   ") { Foreground = SeparatorBrush });
+        AppendWindow("Hafta", snapshot.Week);
     }
 
-    private static void ApplyWindow(UsageWindow? window, System.Windows.Controls.TextBlock percentText,
-        Border barFill, System.Windows.Controls.TextBlock resetText)
+    private static string? ShortAccountLabel(string? email)
     {
+        if (string.IsNullOrWhiteSpace(email)) return null;
+
+        var atIndex = email.IndexOf('@');
+        if (atIndex < 0) return email;
+
+        var local = email[..atIndex];
+        var domain = email[(atIndex + 1)..];
+        var dotIndex = domain.IndexOf('.');
+        var shortDomain = dotIndex > 0 ? domain[..dotIndex] : domain;
+
+        return $"{local}@{shortDomain}";
+    }
+
+    private void AppendWindow(string label, UsageWindow? window)
+    {
+        LineText.Inlines.Add(new Run($"{label} ") { Foreground = LabelBrush });
+
         if (window?.UtilizationPercent is not { } percent)
         {
-            percentText.Text = "—";
-            barFill.Width = 0;
-            resetText.Text = "";
+            LineText.Inlines.Add(new Run("—") { Foreground = LabelBrush });
             return;
         }
 
         var clamped = Math.Clamp(percent, 0, 100);
-        percentText.Text = $"%{clamped:0}";
-        barFill.Width = BarTrackWidth * clamped / 100.0;
-        barFill.Background = new SolidColorBrush(ColorForPercent(clamped));
-        resetText.Text = window.ResetsAt is { } resetsAt
-            ? $"sıfırlanır: {FormatRelative(resetsAt)}"
-            : "";
+        LineText.Inlines.Add(new Run($"%{clamped:0}")
+        {
+            Foreground = new SolidColorBrush(ColorForPercent(clamped)),
+            FontWeight = FontWeights.Bold,
+        });
+    }
+
+    private void ShowError(string message)
+    {
+        RootBorder.ToolTip = null;
+        LineText.Inlines.Clear();
+        LineText.Inlines.Add(new Run(message) { Foreground = ErrorBrush });
     }
 
     private static Color ColorForPercent(double percent) => percent switch
@@ -110,20 +140,6 @@ public partial class MainWindow : Window
         >= 70 => Color.FromRgb(0xFF, 0xB0, 0x30),
         _ => Color.FromRgb(0x39, 0xFF, 0x14),
     };
-
-    private static string FormatRelative(DateTimeOffset target)
-    {
-        var diff = target - DateTimeOffset.Now;
-        if (diff <= TimeSpan.Zero) return "az önce";
-
-        if (diff.TotalHours < 1)
-            return $"{diff.Minutes}dk sonra";
-
-        if (diff.TotalDays < 1)
-            return $"{diff.Hours}sa {diff.Minutes}dk sonra";
-
-        return $"{diff.Days}g {diff.Hours}sa sonra";
-    }
 
     private void CreateTrayIcon()
     {

@@ -4,6 +4,7 @@ public record UsageWindow(double? UtilizationPercent, DateTimeOffset? ResetsAt);
 
 public record AccountInfo(
     string? DisplayName,
+    string? EmailAddress,
     string? OrganizationName,
     string? SeatTier,
     string? SubscriptionType);

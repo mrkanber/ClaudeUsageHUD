@@ -89,23 +89,24 @@ public class UsageService
         try
         {
             if (!File.Exists(ClaudeJsonPath))
-                return new AccountInfo(null, null, null, subscriptionType);
+                return new AccountInfo(null, null, null, null, subscriptionType);
 
             using var doc = JsonDocument.Parse(File.ReadAllText(ClaudeJsonPath));
             if (!doc.RootElement.TryGetProperty("oauthAccount", out var acc) || acc.ValueKind != JsonValueKind.Object)
-                return new AccountInfo(null, null, null, subscriptionType);
+                return new AccountInfo(null, null, null, null, subscriptionType);
 
             string? Get(string name) => acc.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
             return new AccountInfo(
                 Get("displayName") ?? Get("fullName"),
+                Get("emailAddress"),
                 Get("organizationName"),
                 Get("seatTier"),
                 subscriptionType);
         }
         catch
         {
-            return new AccountInfo(null, null, null, subscriptionType);
+            return new AccountInfo(null, null, null, null, subscriptionType);
         }
     }
 
