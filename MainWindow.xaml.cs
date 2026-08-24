@@ -86,11 +86,11 @@ public partial class MainWindow : Window
         if (shortAccount is not null)
         {
             LineText.Inlines.Add(new Run(shortAccount) { Foreground = LabelBrush, FontWeight = FontWeights.Bold });
-            LineText.Inlines.Add(new Run("   |   ") { Foreground = SeparatorBrush });
+            LineText.Inlines.Add(new Run(" | ") { Foreground = SeparatorBrush });
         }
 
         AppendWindow("Oturum", snapshot.Session);
-        LineText.Inlines.Add(new Run("   |   ") { Foreground = SeparatorBrush });
+        LineText.Inlines.Add(new Run(" | ") { Foreground = SeparatorBrush });
         AppendWindow("Hafta", snapshot.Week);
     }
 
