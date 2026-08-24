@@ -12,7 +12,7 @@ namespace ClaudeUsageHUD;
 
 public partial class MainWindow : Window
 {
-    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan PollInterval = TimeSpan.FromMinutes(3);
     private static readonly SolidColorBrush LabelBrush = new(Color.FromRgb(0xAA, 0xAA, 0xAA));
     private static readonly SolidColorBrush SeparatorBrush = new(Color.FromRgb(0x66, 0x66, 0x66));
     private static readonly SolidColorBrush ErrorBrush = new(Color.FromRgb(0xFF, 0x7A, 0x7A));
